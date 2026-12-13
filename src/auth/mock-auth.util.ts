@@ -1,14 +1,4 @@
-/**
- * Server-side adaptation of the provided mock auth utilities (assets/auth.ts).
- *
- * Mirrors the original token format: base64(header).base64({ user, exp }).mock-signature.
- * There is NO signature or expiry verification — this is intentionally mock auth and
- * must not be used as production authentication.
- *
- * Differences from the original asset: the artificial random network delays are dropped
- * (they would only add latency to every guarded request), Buffer replaces atob/btoa so
- * non-ASCII user data round-trips correctly, and a decoded payload without a user is rejected.
- */
+/** Server-side adaptation of the provided mock auth (assets/auth.ts) — no real signature or expiry check, not for production. */
 export interface User {
   id: string;
   email: string;

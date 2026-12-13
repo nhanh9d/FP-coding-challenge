@@ -20,15 +20,7 @@ const tokenize = (text: string): string[] =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
 
-/**
- * In-memory search index built once at startup.
- *
- * Facilities are referred to by their position (ordinal) in the dataset so results
- * keep a stable order. Name search uses a sorted array of unique lowercase name words
- * plus a word -> ordinals map: a query word is resolved with a binary search for the
- * range of words it prefixes, so lookup cost is O(log W + matches) rather than a scan
- * of every facility.
- */
+/** In-memory search index: a query word is resolved by binary search over sorted name words, so lookup is O(log W + matches), not a scan of every facility. */
 @Injectable()
 export class FacilitiesService {
   private readonly facilities: readonly Facility[];

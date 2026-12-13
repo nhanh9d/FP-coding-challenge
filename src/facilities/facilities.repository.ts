@@ -5,10 +5,7 @@ import { Facility } from './interfaces/facility.interface';
 
 export const FACILITIES_DATA_PATH = 'FACILITIES_DATA_PATH';
 
-/**
- * `assets/` sits at the project root. This file lives at src/facilities (ts-node / jest)
- * or dist/facilities (compiled), so two levels up is the project root in both cases.
- */
+/** Two levels up from here (src/facilities or dist/facilities) is always the project root. */
 export const DEFAULT_FACILITIES_DATA_PATH = join(
   __dirname,
   '..',
