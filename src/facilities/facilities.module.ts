@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { AuthModule } from '../auth/auth.module';
 import { FacilitiesController } from './facilities.controller';
 import {
   DEFAULT_FACILITIES_DATA_PATH,
@@ -9,6 +10,7 @@ import {
 import { FacilitiesService } from './facilities.service';
 
 @Module({
+  imports: [AuthModule],
   controllers: [FacilitiesController],
   providers: [
     {
