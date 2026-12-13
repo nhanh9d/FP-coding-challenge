@@ -1,10 +1,17 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { MAX_PAGE_LIMIT } from './dto/search-facilities.dto';
 import { FacilitiesRepository } from './facilities.repository';
-import { Facility, FacilitySummary } from './interfaces/facility.interface';
+import {
+  Facility,
+  FacilitySummary,
+  PaginatedResult,
+} from './interfaces/facility.interface';
 
 export interface FacilitySearchQuery {
   search?: string;
   amenities?: string[];
+  page: number;
+  limit: number;
 }
 
 const tokenize = (text: string): string[] =>
@@ -46,7 +53,10 @@ export class FacilitiesService {
     this.sortedWords = [...this.ordinalsByWord.keys()].sort();
   }
 
-  search(query: FacilitySearchQuery): FacilitySummary[] {
+  search(query: FacilitySearchQuery): PaginatedResult<FacilitySummary> {
+    const limit = Math.min(query.limit, MAX_PAGE_LIMIT);
+    const page = query.page;
+
     const filters: Set<number>[] = [];
     for (const word of tokenize(query.search ?? '')) {
       filters.push(this.matchNamePrefix(word));
@@ -57,9 +67,18 @@ export class FacilitiesService {
 
     const ordinals = filters.length
       ? [...intersect(filters)].sort((a, b) => a - b)
-      : this.facilities.map((_, ordinal) => ordinal);
+      : null;
+    const total = ordinals ? ordinals.length : this.facilities.length;
 
-    return ordinals.map((ordinal) => toSummary(this.facilities[ordinal]));
+    const start = (page - 1) * limit;
+    const pageOrdinals = ordinals
+      ? ordinals.slice(start, start + limit)
+      : range(start, Math.min(start + limit, total));
+
+    return {
+      data: pageOrdinals.map((ordinal) => toSummary(this.facilities[ordinal])),
+      meta: { total, page, limit, totalPages: Math.ceil(total / limit) },
+    };
   }
 
   findById(id: string): Facility {
@@ -127,6 +146,12 @@ function intersect(sets: Set<number>[]): Set<number> {
     if (rest.every((set) => set.has(value))) result.add(value);
   }
   return result;
+}
+
+function range(start: number, end: number): number[] {
+  return end > start
+    ? Array.from({ length: end - start }, (_, i) => start + i)
+    : [];
 }
 
 function toSummary({ id, name, address }: Facility): FacilitySummary {

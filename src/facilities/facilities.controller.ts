@@ -2,7 +2,11 @@ import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { BearerAuthGuard } from '../auth/bearer-auth.guard';
 import { SearchFacilitiesDto } from './dto/search-facilities.dto';
 import { FacilitiesService } from './facilities.service';
-import { Facility, FacilitySummary } from './interfaces/facility.interface';
+import {
+  Facility,
+  FacilitySummary,
+  PaginatedResult,
+} from './interfaces/facility.interface';
 
 @Controller('facilities')
 export class FacilitiesController {
@@ -10,7 +14,9 @@ export class FacilitiesController {
 
   @UseGuards(BearerAuthGuard)
   @Get()
-  search(@Query() query: SearchFacilitiesDto): FacilitySummary[] {
+  search(
+    @Query() query: SearchFacilitiesDto,
+  ): PaginatedResult<FacilitySummary> {
     return this.facilitiesService.search(query);
   }
 
