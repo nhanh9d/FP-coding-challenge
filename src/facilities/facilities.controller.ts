@@ -14,6 +14,7 @@ export class FacilitiesController {
     return this.facilitiesService.search(query);
   }
 
+  @UseGuards(BearerAuthGuard)
   @Get(':id')
   findOne(@Param('id') id: string): Facility {
     return this.facilitiesService.findById(id);
