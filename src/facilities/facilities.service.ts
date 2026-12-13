@@ -1,0 +1,104 @@
+import { Injectable } from '@nestjs/common';
+import { FacilitiesRepository } from './facilities.repository';
+import { Facility, FacilitySummary } from './interfaces/facility.interface';
+
+export interface FacilitySearchQuery {
+  search?: string;
+}
+
+const tokenize = (text: string): string[] =>
+  text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean);
+
+/**
+ * In-memory search index built once at startup.
+ *
+ * Facilities are referred to by their position (ordinal) in the dataset so results
+ * keep a stable order. Name search uses a sorted array of unique lowercase name words
+ * plus a word -> ordinals map: a query word is resolved with a binary search for the
+ * range of words it prefixes, so lookup cost is O(log W + matches) rather than a scan
+ * of every facility.
+ */
+@Injectable()
+export class FacilitiesService {
+  private readonly facilities: readonly Facility[];
+  private readonly sortedWords: string[];
+  private readonly ordinalsByWord = new Map<string, Set<number>>();
+
+  constructor(repository: FacilitiesRepository) {
+    this.facilities = repository.findAll();
+
+    this.facilities.forEach((facility, ordinal) => {
+      for (const word of tokenize(facility.name)) {
+        addToIndex(this.ordinalsByWord, word, ordinal);
+      }
+    });
+
+    this.sortedWords = [...this.ordinalsByWord.keys()].sort();
+  }
+
+  search(query: FacilitySearchQuery): FacilitySummary[] {
+    const filters = tokenize(query.search ?? '').map((word) =>
+      this.matchNamePrefix(word),
+    );
+    const ordinals = filters.length
+      ? [...intersect(filters)].sort((a, b) => a - b)
+      : this.facilities.map((_, ordinal) => ordinal);
+
+    return ordinals.map((ordinal) => toSummary(this.facilities[ordinal]));
+  }
+
+  private matchNamePrefix(prefix: string): Set<number> {
+    const matches = new Set<number>();
+    for (
+      let i = lowerBound(this.sortedWords, prefix);
+      i < this.sortedWords.length;
+      i++
+    ) {
+      const word = this.sortedWords[i];
+      if (!word.startsWith(prefix)) break;
+      for (const ordinal of this.ordinalsByWord.get(word)!)
+        matches.add(ordinal);
+    }
+    return matches;
+  }
+}
+
+function addToIndex(
+  index: Map<string, Set<number>>,
+  key: string,
+  ordinal: number,
+): void {
+  let ordinals = index.get(key);
+  if (!ordinals) {
+    ordinals = new Set();
+    index.set(key, ordinals);
+  }
+  ordinals.add(ordinal);
+}
+
+function lowerBound(sorted: string[], target: string): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (sorted[mid] < target) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function intersect(sets: Set<number>[]): Set<number> {
+  const [smallest, ...rest] = [...sets].sort((a, b) => a.size - b.size);
+  const result = new Set<number>();
+  for (const value of smallest) {
+    if (rest.every((set) => set.has(value))) result.add(value);
+  }
+  return result;
+}
+
+function toSummary({ id, name, address }: Facility): FacilitySummary {
+  return { id, name, address };
+}
