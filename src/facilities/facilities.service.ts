@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { FacilitiesRepository } from './facilities.repository';
 import { Facility, FacilitySummary } from './interfaces/facility.interface';
 
@@ -24,6 +24,7 @@ const tokenize = (text: string): string[] =>
 @Injectable()
 export class FacilitiesService {
   private readonly facilities: readonly Facility[];
+  private readonly ordinalById = new Map<string, number>();
   private readonly sortedWords: string[];
   private readonly ordinalsByWord = new Map<string, Set<number>>();
 
@@ -31,6 +32,7 @@ export class FacilitiesService {
     this.facilities = repository.findAll();
 
     this.facilities.forEach((facility, ordinal) => {
+      this.ordinalById.set(facility.id, ordinal);
       for (const word of tokenize(facility.name)) {
         addToIndex(this.ordinalsByWord, word, ordinal);
       }
@@ -48,6 +50,14 @@ export class FacilitiesService {
       : this.facilities.map((_, ordinal) => ordinal);
 
     return ordinals.map((ordinal) => toSummary(this.facilities[ordinal]));
+  }
+
+  findById(id: string): Facility {
+    const ordinal = this.ordinalById.get(id);
+    if (ordinal === undefined) {
+      throw new NotFoundException(`Facility "${id}" not found`);
+    }
+    return this.facilities[ordinal];
   }
 
   private matchNamePrefix(prefix: string): Set<number> {

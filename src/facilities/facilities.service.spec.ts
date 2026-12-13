@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { FacilitiesRepository } from './facilities.repository';
 import { FacilitiesService } from './facilities.service';
 import { Facility } from './interfaces/facility.interface';
@@ -66,6 +67,16 @@ describe('FacilitiesService', () => {
 
     it('returns everything for a blank search', () => {
       expect(service.search({ search: '   ' })).toHaveLength(FIXTURE.length);
+    });
+  });
+
+  describe('findById', () => {
+    it('returns full facility details', () => {
+      expect(service.findById('f3')).toEqual(FIXTURE[2]);
+    });
+
+    it('throws NotFoundException for an unknown id', () => {
+      expect(() => service.findById('missing')).toThrow(NotFoundException);
     });
   });
 });
