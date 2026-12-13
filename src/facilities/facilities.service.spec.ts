@@ -3,20 +3,24 @@ import { FacilitiesRepository } from './facilities.repository';
 import { FacilitiesService } from './facilities.service';
 import { Facility } from './interfaces/facility.interface';
 
-const facility = (id: string, name: string): Facility => ({
+const facility = (
+  id: string,
+  name: string,
+  amenities: string[] = [],
+): Facility => ({
   id,
   name,
   address: `${id} address`,
   location: { latitude: 0, longitude: 0 },
-  facilities: [],
+  facilities: amenities,
 });
 
 const FIXTURE: Facility[] = [
-  facility('f1', 'City Fitness Central'),
-  facility('f2', 'Suburban Strength & Co'),
-  facility('f3', 'Melbourne Central Fitness'),
-  facility('f4', 'Fitzroy Strength Lab'),
-  facility('f5', 'Harbour View Wellness'),
+  facility('f1', 'City Fitness Central', ['Pool', 'Sauna']),
+  facility('f2', 'Suburban Strength & Co', ['Free Weights']),
+  facility('f3', 'Melbourne Central Fitness', ['Sauna', 'Parking']),
+  facility('f4', 'Fitzroy Strength Lab', ['Parking']),
+  facility('f5', 'Harbour View Wellness', ['Pool']),
 ];
 
 const createService = (data: Facility[] = FIXTURE): FacilitiesService =>
@@ -67,6 +71,26 @@ describe('FacilitiesService', () => {
 
     it('returns everything for a blank search', () => {
       expect(service.search({ search: '   ' })).toHaveLength(FIXTURE.length);
+    });
+  });
+
+  describe('amenity filter', () => {
+    it('matches facilities that have at least one requested amenity, case-insensitively', () => {
+      expect(
+        ids(service.search({ amenities: ['pool', 'Parking'] })),
+      ).toEqual(['f1', 'f3', 'f4', 'f5']);
+    });
+
+    it('combines with name search using AND', () => {
+      expect(
+        ids(
+          service.search({ search: 'strength', amenities: ['Parking'] }),
+        ),
+      ).toEqual(['f4']);
+    });
+
+    it('returns nothing for an unknown amenity', () => {
+      expect(service.search({ amenities: ['Helipad'] })).toEqual([]);
     });
   });
 

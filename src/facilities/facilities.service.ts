@@ -4,6 +4,7 @@ import { Facility, FacilitySummary } from './interfaces/facility.interface';
 
 export interface FacilitySearchQuery {
   search?: string;
+  amenities?: string[];
 }
 
 const tokenize = (text: string): string[] =>
@@ -27,6 +28,7 @@ export class FacilitiesService {
   private readonly ordinalById = new Map<string, number>();
   private readonly sortedWords: string[];
   private readonly ordinalsByWord = new Map<string, Set<number>>();
+  private readonly ordinalsByAmenity = new Map<string, Set<number>>();
 
   constructor(repository: FacilitiesRepository) {
     this.facilities = repository.findAll();
@@ -36,15 +38,23 @@ export class FacilitiesService {
       for (const word of tokenize(facility.name)) {
         addToIndex(this.ordinalsByWord, word, ordinal);
       }
+      for (const amenity of facility.facilities) {
+        addToIndex(this.ordinalsByAmenity, amenity.toLowerCase(), ordinal);
+      }
     });
 
     this.sortedWords = [...this.ordinalsByWord.keys()].sort();
   }
 
   search(query: FacilitySearchQuery): FacilitySummary[] {
-    const filters = tokenize(query.search ?? '').map((word) =>
-      this.matchNamePrefix(word),
-    );
+    const filters: Set<number>[] = [];
+    for (const word of tokenize(query.search ?? '')) {
+      filters.push(this.matchNamePrefix(word));
+    }
+    if (query.amenities?.length) {
+      filters.push(this.matchAnyAmenity(query.amenities));
+    }
+
     const ordinals = filters.length
       ? [...intersect(filters)].sort((a, b) => a - b)
       : this.facilities.map((_, ordinal) => ordinal);
@@ -71,6 +81,16 @@ export class FacilitiesService {
       if (!word.startsWith(prefix)) break;
       for (const ordinal of this.ordinalsByWord.get(word)!)
         matches.add(ordinal);
+    }
+    return matches;
+  }
+
+  /** OR semantics: a facility matches if it offers at least one requested amenity. */
+  private matchAnyAmenity(amenities: string[]): Set<number> {
+    const matches = new Set<number>();
+    for (const amenity of amenities) {
+      const ordinals = this.ordinalsByAmenity.get(amenity.toLowerCase());
+      ordinals?.forEach((ordinal) => matches.add(ordinal));
     }
     return matches;
   }
